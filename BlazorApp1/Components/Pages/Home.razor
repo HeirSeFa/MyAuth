@@ -1,0 +1,259 @@
+﻿@page "/"
+@using BlazorApp1.Data
+@using BlazorApp1.Services
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.EntityFrameworkCore
+
+@attribute [Authorize]
+@rendermode InteractiveServer
+@layout MainLayout
+
+@inject ApplicationDbContext DbContext
+@inject UserAccessService UserAccessService
+
+<PageTitle>Users</PageTitle>
+
+@if (!string.IsNullOrEmpty(statusMessage))
+{
+    <div class="alert @(isError ? "alert-danger" : "alert-success") alert-dismissible fade show shadow"
+         role="@(isError ? "alert" : "status")"
+         style="position: fixed; top: 70px; right: 20px; z-index: 10; width: 300px);">
+
+        <i class="bi @(isError ? "bi-exclamation-circle" : "bi-check-circle") me-2"></i>
+        @statusMessage
+
+        <button type="button" class="btn-close" @onclick="ClearMessage"></button>
+    </div>
+}
+
+<section class="mb-1 mt-1 ms-1">
+    <button class="btn btn-outline-primary" disabled="@(!HasSelection)" @onclick="BlockSelected" title="Block selected users">
+        Block
+    </button>
+    <button class="btn btn-outline-primary" disabled="@(!HasSelection)" @onclick="UnblockSelected" title="Unblock selected users">
+        <i class="bi bi-unlock"></i>
+    </button>
+    <button class="btn btn-outline-danger" disabled="@(!HasSelection)" @onclick="DeleteSelected" title="Delete selected users">
+        <i class="bi bi-trash"></i>
+    </button>
+    <button class="btn btn-outline-danger" disabled="@(!HasSelectedUnverified)" @onclick="DeleteSelectedUnverified" title="Delete selected unverified users">
+        <i class="bi bi-person-x"></i>
+    </button>
+</section>
+
+<section>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 1%;">
+                        <input type="checkbox" title="Select all" checked="@AllSelected" @onchange="ToggleAll" />
+                    </th>
+                    <th>Name</th>
+                    <th>Email</th>
+                    <th>Status</th>
+                    <th>Last seen</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var u in PagedUsers)
+                {
+                    <tr @onclick="() => ToggleSelect(u.Id)">
+                        <td>
+                            <input type="checkbox" checked="@selected.Contains(u.Id)" />
+                        </td>
+                        <td>
+                            <div>@u.UserName</div>
+                            <small class="text-muted">@u.UserName</small>
+                        </td>
+                        <td>@u.Email</td>
+                        <td>@GetStatus(u)</td>
+                        <td>@FormatLastSeen(u.LastLogin)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    <div class="d-flex justify-content-center gap-1 mt-2">
+        <button class="btn btn-outline-secondary btn-sm" disabled="@(tablePage <= 1)" @onclick="PreviousPage">‹</button>
+
+        @for (int i = 1; i <= TotalPages; i++)
+        {
+            var pageNumber = i;
+            <button class="btn btn-sm @(pageNumber == tablePage ? "btn-primary" : "btn-outline-secondary")"
+                    @onclick="() => GoToPage(pageNumber)">
+                @pageNumber
+            </button>
+        }
+
+        <button class="btn btn-outline-secondary btn-sm" disabled="@(tablePage >= TotalPages)" @onclick="NextPage">›</button>
+    </div>
+</section>
+
+@code {
+    private HashSet<string> selected = new();
+    private List<ApplicationUser> users = new();
+
+    private bool HasSelection => selected.Count > 0;
+
+    private bool HasSelectedUnverified => users.Any(u => !u.EmailConfirmed && selected.Contains(u.Id));
+
+    private bool AllSelected => users.Count > 0 && users.All(u => selected.Contains(u.Id));
+
+    private string? statusMessage;
+    private bool isError;
+
+    private void ShowSuccess(string message)
+    {
+        statusMessage = message;
+        isError = false;
+    }
+
+    private void ShowError(string message)
+    {
+        statusMessage = message;
+        isError = true;
+    }
+
+    private void ClearMessage()
+    {
+        statusMessage = null;
+        isError = false;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            if (!await UserAccessService.EnsureUserActiveAsync()) return;
+            await LoadAsync();
+        }
+        catch (Exception)
+        {
+            ShowError("Failed to load users. Please refresh the page and try again.");
+        }
+    }
+
+    private void ToggleAll(ChangeEventArgs e)
+    {
+        if ((bool)e.Value!) selected = users.Select(u => u.Id).ToHashSet();
+        else selected.Clear();
+    }
+
+    private void ToggleSelect(string id)
+    {
+        if (!selected.Contains(id)) selected.Add(id);
+        else selected.Remove(id);
+    }
+
+    private async Task BlockSelected()
+    {
+        await ExecuteOperationAsync(async () =>
+            {
+                await DbContext.Users.Where(u => selected.Contains(u.Id))
+                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBlocked, true));
+            },
+            "Selected users have been blocked successfully.");
+    }
+
+    private async Task UnblockSelected()
+    {
+        await ExecuteOperationAsync(async () =>
+            {
+                await DbContext.Users.Where(u => selected.Contains(u.Id))
+                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBlocked, false));
+            },
+            "Selected users have been unblocked successfully.");
+    }
+
+    private async Task DeleteSelected()
+    {
+        await ExecuteOperationAsync(async () =>
+            {
+                await DbContext.Users.Where(u => selected.Contains(u.Id))
+                    .ExecuteDeleteAsync();
+            },
+            "Selected users have been deleted successfully.");
+    }
+
+    private async Task DeleteSelectedUnverified()
+    {
+        await ExecuteOperationAsync( async () =>
+            {
+                await DbContext.Users.Where(u => !u.EmailConfirmed && selected.Contains(u.Id))
+                    .ExecuteDeleteAsync();
+            },
+            "Selected unverified users have been deleted successfully.");
+    }
+
+    private async Task ExecuteOperationAsync(Func<Task> operation, string successMessage)
+    {
+        if (!await UserAccessService.EnsureUserActiveAsync()) return;
+
+        ClearMessage();
+
+        try
+        {
+            await operation();
+        }
+        catch (Exception)
+        {
+            ShowError("The operation failed. Please try again.");
+            return;
+        }
+
+        try
+        {
+            await LoadAsync();
+            ShowSuccess(successMessage);
+        }
+        catch (Exception)
+        {
+            ShowError("The operation was completed, but the users list could not be refreshed. Please reload the page.");
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        totalCount = await DbContext.Users.CountAsync();
+        users = await DbContext.Users.AsNoTracking().OrderByDescending(u => u.LastLogin).ToListAsync();
+        selected.Clear();
+    }
+
+    private static string GetStatus(ApplicationUser u) =>
+        u.IsBlocked ? "Blocked" : !u.EmailConfirmed ? "Unverified" : "Active";
+
+    private static string FormatLastSeen(DateTimeOffset dateTime) => dateTime.ToLocalTime().ToString("yyyy.MM.dd HH:mm:ss");
+
+    private int tablePage = 1;
+    private int pageSize = 10;
+    private int totalCount;
+
+    private int TotalPages => Math.Max(1, (int)Math.Ceiling(totalCount / (double)pageSize));
+
+    private IEnumerable<ApplicationUser> PagedUsers => users.Skip((tablePage - 1) * pageSize).Take(pageSize);
+
+    private async Task PreviousPage()
+    {
+        if (!await UserAccessService.EnsureUserActiveAsync()) return;
+
+        if (tablePage <= 1) return;
+        tablePage--;
+    }
+
+    private async Task NextPage()
+    {
+        if (!await UserAccessService.EnsureUserActiveAsync()) return;
+
+        if (tablePage >= TotalPages) return;
+        tablePage++;
+    }
+
+    private async void GoToPage(int page)
+    {
+        if (!await UserAccessService.EnsureUserActiveAsync()) return;
+
+        if (page < 1 || page > TotalPages) return;
+        tablePage = page;
+    }
+}

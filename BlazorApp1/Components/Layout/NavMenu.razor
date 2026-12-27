@@ -1,0 +1,19 @@
+﻿<nav class="top-bar px-3">
+    <AuthorizeView>
+        <Authorized>
+            <span class="top-bar-item">
+                @context.User.Identity!.Name
+                <span class="top-bar-divider"></span>
+            </span>
+        </Authorized>
+    </AuthorizeView>
+
+    <form action="/Account/Logout" method="post" class="m-0">
+        <AntiforgeryToken />
+        <input type="hidden" name="ReturnUrl" value="Account/Login" />
+        <button type="submit" class="top-bar-item logout-link">
+            <span class="top-bar-divider"></span>
+            Logout
+        </button>
+    </form>
+</nav>
