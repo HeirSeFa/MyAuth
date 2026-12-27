@@ -150,8 +150,7 @@
     {
         await ExecuteOperationAsync(async () =>
             {
-                await DbContext.Users.Where(u => selected.Contains(u.Id))
-                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBlocked, true));
+                await DbContext.Users.Where(u => selected.Contains(u.Id)).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBlocked, true));
             },
             "Selected users have been blocked successfully.");
     }
@@ -160,8 +159,7 @@
     {
         await ExecuteOperationAsync(async () =>
             {
-                await DbContext.Users.Where(u => selected.Contains(u.Id))
-                    .ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBlocked, false));
+                await DbContext.Users.Where(u => selected.Contains(u.Id)).ExecuteUpdateAsync(s => s.SetProperty(u => u.IsBlocked, false));
             },
             "Selected users have been unblocked successfully.");
     }
@@ -170,8 +168,7 @@
     {
         await ExecuteOperationAsync(async () =>
             {
-                await DbContext.Users.Where(u => selected.Contains(u.Id))
-                    .ExecuteDeleteAsync();
+                await DbContext.Users.Where(u => selected.Contains(u.Id)).ExecuteDeleteAsync();
             },
             "Selected users have been deleted successfully.");
     }
@@ -180,8 +177,7 @@
     {
         await ExecuteOperationAsync( async () =>
             {
-                await DbContext.Users.Where(u => !u.EmailConfirmed && selected.Contains(u.Id))
-                    .ExecuteDeleteAsync();
+                await DbContext.Users.Where(u => !u.EmailConfirmed && selected.Contains(u.Id)).ExecuteDeleteAsync();
             },
             "Selected unverified users have been deleted successfully.");
     }

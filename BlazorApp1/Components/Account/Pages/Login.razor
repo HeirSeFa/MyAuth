@@ -91,11 +91,31 @@
             return;
         }
 
-        result = await SignInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+        var user = await UserManager.FindByEmailAsync(Input.Email);
+
+        if(user is null)
+        {
+            errorMessage = "Error: Account didn't exist.";
+            return;
+        }
+
+        if(user.IsBlocked)
+        {
+            errorMessage = "Error: Your account has been blocked.";
+            return;
+        }
+
+        result = await SignInManager.PasswordSignInAsync(user, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+
+        Logger.LogInformation(
+            "Email: {Email}, UserName: {UserName}",
+            user.Email,
+            user.UserName
+        );
 
         if (result.Succeeded)
         {
-            var user = await UserManager.FindByEmailAsync(Input.Email);
+             user = await UserManager.FindByEmailAsync(Input.Email);
             if (user is not null)
             {
                 await UserLastLoginManager.UpdateUserLastLogin(user.Id);
@@ -106,9 +126,8 @@
         }
         else
         {
-            var user = await UserManager.FindByEmailAsync(Input.Email);
-            if (user is not null && user.IsBlocked) errorMessage = "Error: Your account has been blocked.";
-            else errorMessage = "Error: Account didn't exist.";
+
+            errorMessage = "Error: Incorrect password!";
         }
     }
 
