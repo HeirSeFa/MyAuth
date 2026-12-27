@@ -16,8 +16,7 @@
         "launchBrowser": true,
         "applicationUrl": "https://localhost:7081;http://localhost:5155",
         "environmentVariables": {
-          "ASPNETCORE_ENVIRONMENT": "Development",
-          "ConnectionStrings__DefaultConnection": "Host=cnpg-p-rw;Port=5432;Database=p;Username=HeirSeFa;Password=9317771Dan"
+          "ASPNETCORE_ENVIRONMENT": "Development"
         }
       }
     }
